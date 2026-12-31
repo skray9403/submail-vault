@@ -1,0 +1,3 @@
+-keep class net.zetetic.database.sqlcipher.** { *; }
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn org.jsoup.**
