@@ -1,6 +1,5 @@
 package com.submail.vault.core.auth
 
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -18,7 +17,9 @@ class PkceAuthHelperTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsStateMismatch() {
-        val uri = Uri.parse("com.submail.vault:/oauth2redirect?code=abc&state=wrong")
-        PkceAuthHelper.extractValidatedCode(uri, expectedState = "expected")
+        PkceAuthHelper.extractValidatedCode(
+            "com.submail.vault:/oauth2redirect?code=abc&state=wrong",
+            expectedState = "expected"
+        )
     }
 }

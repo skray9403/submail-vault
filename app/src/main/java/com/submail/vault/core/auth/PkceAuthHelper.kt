@@ -1,6 +1,9 @@
 package com.submail.vault.core.auth
 
 import android.net.Uri
+import java.net.URI
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -31,32 +34,53 @@ object PkceAuthHelper {
         )
         val state = base64Url(ByteArray(24).also { random.nextBytes(it) })
 
-        val uriBuilder = Uri.parse(AUTH_ENDPOINT).buildUpon()
-            .appendQueryParameter("client_id", clientId)
-            .appendQueryParameter("redirect_uri", redirectUri)
-            .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("scope", scope)
-            .appendQueryParameter("code_challenge", codeChallenge)
-            .appendQueryParameter("code_challenge_method", "S256")
-            .appendQueryParameter("state", state)
-            .appendQueryParameter("access_type", "offline")
-            .appendQueryParameter("prompt", "consent")
-
+        val params = linkedMapOf(
+            "client_id" to clientId,
+            "redirect_uri" to redirectUri,
+            "response_type" to "code",
+            "scope" to scope,
+            "code_challenge" to codeChallenge,
+            "code_challenge_method" to "S256",
+            "state" to state,
+            "access_type" to "offline",
+            "prompt" to "consent"
+        )
         if (!loginHint.isNullOrBlank()) {
-            uriBuilder.appendQueryParameter("login_hint", loginHint)
+            params["login_hint"] = loginHint
         }
 
-        return PkceRequest(uriBuilder.build().toString(), codeVerifier, codeChallenge, state, redirectUri)
+        val query = params.entries.joinToString("&") { (k, v) ->
+            "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
+        }
+
+        return PkceRequest("$AUTH_ENDPOINT?$query", codeVerifier, codeChallenge, state, redirectUri)
     }
 
-    fun extractValidatedCode(callbackUri: Uri, expectedState: String): String {
-        val error = callbackUri.getQueryParameter("error")
+    fun extractValidatedCode(callbackUri: Uri, expectedState: String): String =
+        extractValidatedCode(callbackUri.toString(), expectedState)
+
+    fun extractValidatedCode(callbackUrl: String, expectedState: String): String {
+        val rawQuery = URI(callbackUrl).rawQuery.orEmpty()
+        val params = rawQuery
+            .split("&")
+            .filter { it.isNotEmpty() }
+            .associate { pair ->
+                val idx = pair.indexOf('=')
+                if (idx >= 0) {
+                    URLDecoder.decode(pair.substring(0, idx), "UTF-8") to
+                        URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+                } else {
+                    URLDecoder.decode(pair, "UTF-8") to ""
+                }
+            }
+
+        val error = params["error"]
         require(error == null) { "OAuth authorization failed: $error" }
-        val returnedState = callbackUri.getQueryParameter("state")
+        val returnedState = params["state"]
         require(returnedState != null && returnedState == expectedState) {
             "OAuth state mismatch — possible CSRF/interception."
         }
-        return callbackUri.getQueryParameter("code")?.takeIf { it.isNotBlank() }
+        return params["code"]?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Missing authorization code in redirect URI.")
     }
 
