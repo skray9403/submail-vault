@@ -7,7 +7,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import com.google.crypto.tink.StreamingAead
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
-import com.google.crypto.tink.streamingaead.PredefinedStreamingAeadParameters
+import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.streamingaead.StreamingAeadConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -72,7 +72,7 @@ class VaultCryptoStore(context: Context) {
         keyInfo = StrongBoxKeyManager.ensureMasterKey(appContext)
         val keysetHandle = AndroidKeysetManager.Builder()
             .withSharedPref(appContext, "submail_tink_keyset", "submail_tink_prefs")
-            .withKeyTemplate(PredefinedStreamingAeadParameters.AES256_GCM_HKDF_4KB)
+            .withKeyTemplate(KeyTemplates.get("AES256_GCM_HKDF_4KB"))
             .withMasterKeyUri(keyInfo.uri)
             .build()
             .keysetHandle
